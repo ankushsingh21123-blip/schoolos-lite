@@ -9,7 +9,7 @@ from datetime import date
 
 from flask import Flask, g, jsonify, request, send_from_directory
 
-DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "schoolos.db"))
+DB_PATH = os.environ.get("DB_PATH") or ("/tmp/schoolos.db" if os.environ.get("VERCEL") else os.path.join(os.path.dirname(__file__), "schoolos.db"))
 
 
 def create_app(db_path=None):
