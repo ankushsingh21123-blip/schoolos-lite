@@ -9,7 +9,18 @@ from datetime import date
 
 from flask import Flask, g, jsonify, request, send_from_directory
 
-DB_PATH = os.environ.get("DB_PATH", "/tmp/schoolos.db")
+DB_PATH = os.environ.get("DB_PATH", ":memory:")
+_SHARED = {}
+
+
+def _connect(path):
+    """Open the store. ":memory:" keeps one shared connection per process so the
+    deployed demo survives across requests on the same instance."""
+    if path == ":memory:":
+        if "conn" not in _SHARED:
+            _SHARED["conn"] = sqlite3.connect(":memory:", check_same_thread=False)
+        return _SHARED["conn"]
+    return sqlite3.connect(path)
 
 
 def create_app(db_path=None):
@@ -18,7 +29,7 @@ def create_app(db_path=None):
 
     def db():
         if "db" not in g:
-            g.db = sqlite3.connect(app.config["DB_PATH"])
+            g.db = _connect(app.config["DB_PATH"])
             g.db.row_factory = sqlite3.Row
             g.db.execute("PRAGMA foreign_keys = ON")
         return g.db
@@ -26,11 +37,11 @@ def create_app(db_path=None):
     @app.teardown_appcontext
     def close_db(_exc):
         conn = g.pop("db", None)
-        if conn is not None:
+        if conn is not None and app.config["DB_PATH"] != ":memory:":
             conn.close()
 
     def init_db():
-        conn = sqlite3.connect(app.config["DB_PATH"])
+        conn = _connect(app.config["DB_PATH"])
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS students (
@@ -51,10 +62,24 @@ def create_app(db_path=None):
             """
         )
         conn.commit()
-        conn.close()
+        if app.config["DB_PATH"] != ":memory:":
+            conn.close()
 
     with app.app_context():
         init_db()
+        if not db().execute("SELECT 1 FROM students LIMIT 1").fetchone():
+            seed = [
+                ("Aarav Sharma", "6B", "9000000001", 24000, 24000),
+                ("Meera Iyer", "7A", "9000000002", 27000, 18000),
+                ("Kabir Nair", "8A", "9000000003", 30000, 30000),
+                ("Ira Menon", "9A", "9000000004", 33000, 12000),
+                ("Dev Patel", "5A", "9000000005", 21000, 21000),
+            ]
+            db().executemany(
+                "INSERT INTO students (name, grade, guardian_phone, fee_total, fee_paid) VALUES (?,?,?,?,?)",
+                seed,
+            )
+            db().commit()
 
     @app.get("/api/health")
     def health():
