@@ -24,6 +24,9 @@ python3 -m pytest tests -q
 ```
 7 tests cover the health check, student creation and validation, attendance upsert and validation, the payment cap and the fee summary maths.
 
+## Data
+Locally the app writes a SQLite file next to `app.py`. The deployed copy runs with `DB_PATH=:memory:`: one shared in-memory SQLite database per instance, seeded with five students and their fee history on cold start. Writes are visible for the life of that instance and reset when it recycles, so treat the deployment as a demo rather than a store.
+
 ## Run locally
 ```
 python3 app.py        # http://localhost:5001
